@@ -25,8 +25,9 @@
   .preview{padding:12px;}
   .sheet{background:#fff;border-radius:6px;padding:8px;box-shadow:0 1px 4px rgba(0,0,0,.08);}
   .grid{display:flex;flex-direction:column;gap:2mm;width:100%;}
-  .grid-row{display:grid;width:100%;border-left:1px solid var(--grid);border-top:1px solid var(--grid);}
-  .cell{position:relative;border-right:1px solid var(--grid);border-bottom:1px solid var(--grid);
+  .grid-row{display:grid;width:100%;border-left:1px solid var(--grid);border-top:1px solid var(--grid);
+    grid-template-columns:repeat(var(--cols),minmax(0,1fr));}
+  .cell{position:relative;min-width:0;border-right:1px solid var(--grid);border-bottom:1px solid var(--grid);
     display:flex;align-items:center;justify-content:center;overflow:hidden;aspect-ratio:1/1;}
   .cell::before,.cell::after{content:"";position:absolute;}
   .cell::before{left:0;right:0;top:50%;border-top:1px dashed var(--dash);}
@@ -45,9 +46,12 @@
     .char-block{break-inside:auto;page-break-inside:auto;}
     .grid{width:100%;height:auto;gap:1.5mm;}
     .grid-row{border-left-width:.25mm;border-top-width:.25mm;
-      break-inside:avoid;page-break-inside:avoid;}
-    .cell{aspect-ratio:1/1;break-inside:avoid;page-break-inside:avoid;
-      border-right-width:.25mm;border-bottom-width:.25mm;}
+      break-inside:avoid;page-break-inside:avoid;
+      -webkit-print-color-adjust:exact;print-color-adjust:exact;}
+    .cell{aspect-ratio:auto;height:calc(192mm / var(--cols));
+      break-inside:avoid;page-break-inside:avoid;
+      border-right-width:.25mm;border-bottom-width:.25mm;
+      -webkit-print-color-adjust:exact;print-color-adjust:exact;}
     .cell::before{border-top-width:.1mm;}
     .cell::after{border-left-width:.1mm;}
     .glyph,.kai{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
@@ -167,7 +171,7 @@ async function build(){
     for(let r=0;r<actualRows;r++){
       const row=document.createElement("div");
       row.className="grid-row";
-      row.style.gridTemplateColumns=`repeat(${cols},1fr)`;
+      row.style.gridTemplateColumns=`repeat(${cols},minmax(0,1fr))`;
       row.innerHTML=cells.slice(r*cols,(r+1)*cols).join("");
       grid.appendChild(row);
     }
