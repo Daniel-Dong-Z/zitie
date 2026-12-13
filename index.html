@@ -23,14 +23,10 @@
   .opts{margin-top:8px;display:flex;gap:14px;flex-wrap:wrap;}
   .status{font-size:12px;color:#888;margin-top:6px;min-height:16px;}
   .preview{padding:12px;}
-  .sheet{background:transparent;border-radius:0;padding:0;box-shadow:none;}
-  .page{background:#fff;border-radius:6px;padding:12px;margin:0 auto 12px;width:100%;max-width:210mm;
-    min-height:297mm;box-shadow:0 1px 4px rgba(0,0,0,.08);}
-  .grid{display:block;width:100%;}
-  .grid-row{display:grid;width:100%;margin-bottom:2mm;border-left:1px solid var(--grid);border-top:1px solid var(--grid);
-    grid-template-columns:repeat(var(--cols),minmax(0,1fr));}
-  .grid-row:last-child{margin-bottom:0;}
-  .cell{position:relative;min-width:0;border-right:1px solid var(--grid);border-bottom:1px solid var(--grid);
+  .sheet{background:#fff;border-radius:6px;padding:8px;box-shadow:0 1px 4px rgba(0,0,0,.08);}
+  .grid{display:flex;flex-direction:column;gap:2mm;width:100%;}
+  .grid-row{display:grid;width:100%;border-left:1px solid var(--grid);border-top:1px solid var(--grid);}
+  .cell{position:relative;border-right:1px solid var(--grid);border-bottom:1px solid var(--grid);
     display:flex;align-items:center;justify-content:center;overflow:hidden;aspect-ratio:1/1;}
   .cell::before,.cell::after{content:"";position:absolute;}
   .cell::before{left:0;right:0;top:50%;border-top:1px dashed var(--dash);}
@@ -40,24 +36,18 @@
     font-size:clamp(18px,7vw,40px);line-height:1;}
   .char-block+.char-block{margin-top:10px;}
   @media print{
-    @page{size:A4 portrait;margin:0;}
+    @page{size:A4 portrait;margin:9mm;}
     body{background:#fff;}
     .bar,.status{display:none !important;}
     .preview{padding:0;}
     .sheet{box-shadow:none;padding:0;width:100%;}
-    .page{width:210mm;height:297mm;min-height:0;margin:0;padding:9mm;border-radius:0;box-shadow:none;
-      overflow:hidden;break-after:page;page-break-after:always;}
-    .page:last-child{break-after:auto;page-break-after:auto;}
     .char-block+.char-block{margin-top:10mm;}
     .char-block{break-inside:auto;page-break-inside:auto;}
-    .grid{width:100%;height:auto;}
-    .grid-row{margin-bottom:1.5mm;border-left-width:.25mm;border-top-width:.25mm;
-      break-inside:avoid;page-break-inside:avoid;
-      -webkit-print-color-adjust:exact;print-color-adjust:exact;}
-    .cell{aspect-ratio:auto;height:calc(192mm / var(--cols));
-      break-inside:avoid;page-break-inside:avoid;
-      border-right-width:.25mm;border-bottom-width:.25mm;
-      -webkit-print-color-adjust:exact;print-color-adjust:exact;}
+    .grid{width:100%;height:auto;gap:1.5mm;}
+    .grid-row{border-left-width:.25mm;border-top-width:.25mm;
+      break-inside:avoid;page-break-inside:avoid;}
+    .cell{aspect-ratio:1/1;break-inside:avoid;page-break-inside:avoid;
+      border-right-width:.25mm;border-bottom-width:.25mm;}
     .cell::before{border-top-width:.1mm;}
     .cell::after{border-left-width:.1mm;}
     .glyph,.kai{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
@@ -136,38 +126,6 @@ async function build(){
   status.textContent = "正在生成…";
   const missing=[];
 
-  // 按 A4 可打印高度逐行分页：先填满当前页，再把完整行放到下一页
-  const PAGE_CONTENT_H_MM = 279 - 0.5;
-  const ROW_H_MM = 192 / cols;
-  const ROW_GAP_MM = 1.5;
-  const CHAR_GAP_MM = 10;
-  let pageEl = null;
-  let usedH = 0;
-  let currentBlock = null;
-  let currentGrid = null;
-  let pageHasChar = false;
-
-  function newPage(){
-    pageEl = document.createElement("div");
-    pageEl.className = "page";
-    sheet.appendChild(pageEl);
-    usedH = 0;
-    currentBlock = null;
-    currentGrid = null;
-    pageHasChar = false;
-  }
-
-  function beginCharFragment(rowCount){
-    currentBlock = document.createElement("div");
-    currentBlock.className = "char-block";
-    currentGrid = document.createElement("div");
-    currentGrid.className = "grid";
-    currentGrid.style.setProperty("--rows", rowCount);
-    currentBlock.appendChild(currentGrid);
-    pageEl.appendChild(currentBlock);
-    pageHasChar = true;
-  }
-
   for(const ch of text){
     const data = await loadData(ch);
     if(!data) missing.push(ch);
@@ -203,32 +161,20 @@ async function build(){
     }
 
     const actualRows=Math.ceil(cells.length/cols);
+    const grid=document.createElement("div");
+    grid.className="grid";
+    grid.style.setProperty("--rows", actualRows);
     for(let r=0;r<actualRows;r++){
       const row=document.createElement("div");
       row.className="grid-row";
-      row.style.gridTemplateColumns=`repeat(${cols},minmax(0,1fr))`;
+      row.style.gridTemplateColumns=`repeat(${cols},1fr)`;
       row.innerHTML=cells.slice(r*cols,(r+1)*cols).join("");
-
-      let needH = ROW_H_MM;
-      if(r===0){
-        if(pageHasChar) needH += CHAR_GAP_MM;
-        if(!pageEl || usedH + needH > PAGE_CONTENT_H_MM){
-          newPage();
-          needH = ROW_H_MM;
-        }
-        beginCharFragment(actualRows);
-      }else{
-        needH += ROW_GAP_MM;
-        if(usedH + needH > PAGE_CONTENT_H_MM){
-          newPage();
-          needH = ROW_H_MM;
-          beginCharFragment(actualRows);
-        }
-      }
-
-      currentGrid.appendChild(row);
-      usedH += needH;
+      grid.appendChild(row);
     }
+    const block=document.createElement("div");
+    block.className="char-block";
+    block.appendChild(grid);
+    sheet.appendChild(block);
   }
   status.textContent = missing.length
     ? "以下字无笔顺数据，已用楷体描红："+missing.join("、")
