@@ -65,9 +65,10 @@
   </div>
   <div class="opts">
     <label>每行 <input id="cols" type="number" value="13" min="5" max="20"></label>
-    <label>每字行数 <input id="rows" type="number" value="5" min="3" max="10"></label>
+    <label>每字行数 <input id="rows" type="number" value="5" min="0" max="15"></label>
+    <label>描红行数 <input id="tracerows" type="number" value="1" min="0" max="15"></label>
     <label><input type="checkbox" id="stroke" checked>笔顺分解</label>
-    <label><input type="checkbox" id="trace" checked>描红行</label>
+    <label><input type="checkbox" id="padTrace" checked>笔画区补描红</label>
   </div>
   <div class="status" id="status"></div>
 </div>
@@ -113,9 +114,10 @@ function cell(html){ return `<div class="cell">${html}</div>`; }
 async function build(){
   const text = document.getElementById("chars").value.replace(/\s/g,"");
   const cols = Math.max(5, Math.min(20, +document.getElementById("cols").value||13));
-  const rows = Math.max(3, Math.min(10, +document.getElementById("rows").value||5));
+  const rows = Math.max(0, Math.min(15, +document.getElementById("rows").value||0));
+  const traceRows = Math.max(0, Math.min(15, +document.getElementById("tracerows").value||0));
   const useStroke = document.getElementById("stroke").checked;
-  const useTrace = document.getElementById("trace").checked;
+  const padTrace = document.getElementById("padTrace").checked;
   const sheet = document.getElementById("sheet");
   const status = document.getElementById("status");
   sheet.innerHTML = "";
@@ -132,30 +134,30 @@ async function build(){
     const n = data ? data.strokes.length : 0;
     const cells=[];
 
-    // 示范字 + 笔顺递进；超过每行格数时自动换行，最后一行不足用描红补齐
-    let initialRowCount=1;
+    // 笔顺分解区：示范字 + 笔顺递进；超过每行格数时自动换行
+    let strokeRowCount = 0;
     if(useStroke){
       const strokeCells=[];
       strokeCells.push(cell(svg(ch,data,"model")));
       if(data){
         for(let k=1;k<=n;k++) strokeCells.push(cell(svg(ch,data,"step",k)));
       }
-      initialRowCount=Math.ceil(strokeCells.length/cols);
-      while(strokeCells.length<initialRowCount*cols){
-        strokeCells.push(cell(svg(ch,data,"trace")));
+      strokeRowCount=Math.ceil(strokeCells.length/cols);
+      // 末行不足：勾选“笔画区补描红”时用浅红描红字补齐，否则留空格
+      while(strokeCells.length<strokeRowCount*cols){
+        strokeCells.push(cell(padTrace ? svg(ch,data,"trace") : ""));
       }
       cells.push(...strokeCells);
-    }else{
+    }
+
+    // 描红行：行数可调，0 表示不排描红行
+    for(let r=0;r<traceRows;r++){
       for(let i=0;i<cols;i++) cells.push(cell(svg(ch,data,"trace")));
     }
 
-    // 描红行
-    if(useTrace){
-      for(let i=0;i<cols;i++) cells.push(cell(svg(ch,data,"trace")));
-    }
-    // 剩余空格：按笔顺区、描红行实际占用的行数补齐；内容超过设定行数时自动增加
-    const traceRowCount=useTrace?1:0;
-    const blankRows=Math.max(0, rows-initialRowCount-traceRowCount);
+    // 剩余空格：补到设定行数；内容超出设定行数时自动增加，不会截断
+    const usedRows = strokeRowCount + traceRows;
+    const blankRows=Math.max(0, rows - usedRows);
     for(let r=0;r<blankRows;r++){
       for(let i=0;i<cols;i++) cells.push(cell(""));
     }
@@ -178,7 +180,7 @@ async function build(){
   }
   status.textContent = missing.length
     ? "以下字无笔顺数据，已用楷体描红："+missing.join("、")
-    : "已生成，可点“打印/存PDF”。";
+    : "已生成（每行"+cols+"格 · 每字"+rows+"行 · 描红"+traceRows+"行），可点“打印/存PDF”。";
 }
 
 document.getElementById("gen").onclick=build;
